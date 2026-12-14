@@ -1,0 +1,194 @@
+import { Scene, Predict, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Term, Terms } from "@/components/ui/Term";
+import { Averaging } from "@/components/viz/attention/Averaging";
+import { Scores } from "@/components/viz/attention/Scores";
+import { Scaling } from "@/components/viz/attention/Scaling";
+import { MixValues } from "@/components/viz/attention/MixValues";
+import { MultiHead } from "@/components/viz/attention/MultiHead";
+
+<PageIntro
+  kicker="Goes with Section 3 · about 20 minutes"
+  title="How does an attention head decide where to look?"
+  lead="The MLP of Section 2 gives every position of its window its own weights. Self-attention instead lets every word decide, from the words themselves, how much to take from each earlier word. On this page you build that up from a plain average, one piece of Figure 2 at a time, on a sentence of six words."
+  goals={[
+    <span key="g1">why averaging over the past is one matrix product with a lower-triangular matrix,</span>,
+    <span key="g2">how the scores of a row become its weights, and what the mask does,</span>,
+    <span key="g3">why the scores are divided by √d_h,</span>,
+    <span key="g4">how the output mixes the value vectors,</span>,
+    <span key="g5">and how several heads split the channels without adding parameters.</span>,
+  ]}
+  note={<>How each scene works: answer a quick question (a guess is fine), follow the numbered steps next to the picture, then read the takeaway. The attention on this page is computed with the same steps as <Code>CausalSelfAttention</Code> in <Code>char_gpt_model.py</Code>, checked against PyTorch.</>}
+/>
+
+<Scene id="average" n={1} title="How can a word sum up what came before it?" kicker="averaging as a matrix product" minutes={3}>
+
+<Question>
+
+The simplest way for a word to collect information from the earlier words: average their vectors. Each word of our
+sentence is a vector x_t; here it has only two numbers, so it can be drawn as a point. Section 3.1 does the averaging
+with one matrix product, W @ x. Row t of W says how much word t takes from every word.
+
+</Question>
+
+<Terms ids={["token", "channels", "mask"]} />
+
+<Predict
+  id="att-average"
+  question={<>To average over “Lily found a small”, what does the row of the word “small” in W contain?</>}
+  options={["1/4 for Lily, found, a and small, and 0 for red and ball", "1/6 for every word", "1 for “small” and 0 everywhere else"]}
+  answer={0}
+>
+  <Averaging />
+</Predict>
+
+<Takeaway>
+
+A lower-triangular W with 1/(t+1) in row t averages over the past, for all positions at once, in one matrix
+product. The softmax of scores that are 0 on the past and −∞ on the future gives exactly this W. Without the mask
+every word would see the words it is supposed to predict.
+
+</Takeaway>
+</Scene>
+
+<Scene id="scores" n={2} title="Which earlier word matters most?" kicker="scores and weights" minutes={4}>
+
+<Question>
+
+A plain average treats every earlier word the same. In attention, each word computes a <Term id="query">query</Term>
+(what it looks for) and a <Term id="key">key</Term> (what it offers). Their dot product is the
+<Term id="score">score</Term>: high when query and key match. The softmax of a row turns its scores into
+<Term id="weight">weights</Term>. Here are the scores of one head for our sentence.
+
+</Question>
+
+<Terms ids={["query", "key", "score", "weight", "softmax"]} />
+
+<Predict
+  id="att-scores"
+  question={<>You raise one score in the row of “ball”. Which weights change?</>}
+  options={["Only the weight of that cell", "All weights in the row of “ball”", "All weights in the matrix"]}
+  answer={1}
+>
+  <Scores />
+</Predict>
+
+<Takeaway>
+
+Each row is one softmax: raising one score takes weight from all other words in that row, and leaves the other rows
+alone. Masked cells always get 0. Depending on the scores, a head spreads its attention or puts almost all of it on
+one word, and because the scores come from the words themselves, so does that choice.
+
+</Takeaway>
+</Scene>
+
+<Scene id="scale" n={3} title="Why divide by √d_h?" kicker="scaled dot product" minutes={4}>
+
+<Question>
+
+A query and a key are vectors of length d_h, the <Term id="headsize">head size</Term>. Their dot product adds up
+d_h products, so the longer the vectors, the larger the scores get. Section 3.2 divides every score by √d_h. What
+would happen without it?
+
+</Question>
+
+<Terms ids={["headsize", "dot", "softmax"]} />
+
+<Predict
+  id="att-scale"
+  question={<>Without dividing by √d_h: one random query and eight random keys of length 512. What do the weights look like?</>}
+  options={["Spread about evenly over the eight keys", "Almost all on one key", "Exactly 1/8 each"]}
+  answer={1}
+>
+  <Scaling />
+</Predict>
+
+<Takeaway>
+
+For random vectors the variance of q·k is d_h. Large scores push the softmax to one-hot, where its gradients vanish
+and the head cannot learn where else to look. Dividing by √d_h brings the variance back to about 1, whatever the
+head size.
+
+</Takeaway>
+</Scene>
+
+<Scene id="values" n={4} title="What does a word take from the words it looks at?" kicker="Y = AV" minutes={4}>
+
+<Question>
+
+The weights say how much to take; the <Term id="value">value</Term> vectors say what. The output of a word is the
+weighted average of the values of the words up to it: one row of Y = AV in Figure 2. Here the values have two
+numbers each, so again they are points.
+
+</Question>
+
+<Terms ids={["value", "weight"]} />
+
+<Predict
+  id="att-values"
+  question={<>If all the scores in a row are equal, the output of that word is …</>}
+  options={["the value of the word itself", "the average of the values up to it", "zero"]}
+  answer={1}
+>
+  <MixValues />
+</Predict>
+
+<Takeaway>
+
+The output of attention is always a weighted average of value vectors, so it lies “between” the words a head looks
+at. Equal scores give the plain average of Scene 1; one dominant score copies one word. The first word can only
+copy itself.
+
+</Takeaway>
+</Scene>
+
+<Scene id="heads" n={5} title="Why several heads?" kicker="multi-head attention" minutes={5}>
+
+<Question>
+
+One head computes one map, so it can follow one kind of relation, for example “the previous character”. A layer
+runs H <Term id="head">heads</Term> side by side. Each head uses its own d_h = C / H columns of W_Q, W_K and W_V;
+the outputs are put side by side and mixed by W_O (Sections 3.3 and 3.4). The example of the notebook: C = 16
+channels.
+
+</Question>
+
+<Terms ids={["head", "headsize", "channels"]} />
+
+<Predict
+  id="att-heads"
+  question={<>The character GPT has 8 heads of size 32. With one head of size 256 instead, how many parameters does its attention have?</>}
+  options={["8 times fewer", "The same", "8 times more"]}
+  answer={1}
+>
+  <MultiHead />
+</Predict>
+
+<Takeaway>
+
+More heads cut the same columns into narrower pieces: as many maps as heads, each computed from fewer numbers, and
+the same parameters. On the GPU the heads are not a loop but one more batch dimension, (B, H, T, d_h), so all maps
+come out of one matrix product.
+
+</Takeaway>
+
+<Deeper title="Do more heads help?">
+
+The parameters are the same, so what one head of size 256 gives up is not capacity but variety: one map per layer
+instead of eight. Section 5.3 trains exactly this variant against the 8-head baseline, with the same time budget.
+Rank it among the other variants there before you look at the results.
+
+</Deeper>
+</Scene>
+
+<ExplainIt
+  notebook="Notebook 2, Section 3"
+  questions={[
+    <span key="e1">Why is W lower-triangular, and what goes wrong during training if it is not?</span>,
+    <span key="e2">You raise one score of a row. Explain, with the softmax, why all other weights of that row fall by the same factor.</span>,
+    <span key="e3">Why does q·k of two random vectors of length d_h have variance d_h, and why is a one-hot softmax a problem for learning?</span>,
+    <span key="e4">The output of a word is a weighted average of value vectors. What does a head do when one score is much larger than the others?</span>,
+    <span key="e5">Going from 1 head to 8 heads does not change the number of parameters. What does change?</span>,
+  ]}
+/>

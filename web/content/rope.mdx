@@ -1,0 +1,224 @@
+import { Scene, Predict, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Refresher, AttentionRefresher } from "@/components/ui/Refresher";
+import { Term, Terms } from "@/components/ui/Term";
+import { OrderBlind } from "@/components/viz/rope/OrderBlind";
+import { PairClock } from "@/components/viz/rope/PairClock";
+import { ManyClocks } from "@/components/viz/rope/ManyClocks";
+import { RotateValues } from "@/components/viz/rope/RotateValues";
+import { CodeView } from "@/components/viz/rope/CodeView";
+
+<PageIntro
+  kicker="Goes with Sections 1.2 and 1.3 · about 20 minutes"
+  title="How does a transformer know where a word stands?"
+  lead="“The dog bit the man” and “the man bit the dog” contain the same words. Attention alone cannot tell them apart. Llama-style models fix this with rotary position embeddings (RoPE): they turn vectors like clock hands. On this page you turn them yourself."
+  goals={[
+    <span key="g1">why attention needs extra information about word order,</span>,
+    <span key="g2">how turning queries and keys makes attention depend on the <em>distance</em> between two words,</span>,
+    <span key="g3">why RoPE turns many pairs of numbers, each at its own speed,</span>,
+    <span key="g4">why the values are not turned,</span>,
+    <span key="g5">and what the line <Code>x * cos + rotate_half(x) * sin</Code> in <Code>apply_rope</Code> does.</span>,
+  ]}
+  note={<>How each scene works: answer a quick question (a guess is fine), follow the numbered steps next to the picture, then read the takeaway. Use “Next” at the bottom of each scene. The numbers come from the same formulas as <Code>storybox/model.py</Code>.</>}
+/>
+
+<Refresher title="New to attention, or a bit rusty? A 60-second refresher from Notebook 2">
+  <AttentionRefresher />
+</Refresher>
+
+<Scene id="order" n={1} title="Does attention notice when words swap places?" kicker="the problem" minutes={3}>
+
+<Question>
+
+Read “the dog chased the cat”. The word “cat” looks back at the other words, and attention decides how much each
+one matters to it. What happens to those amounts when we change the order of the words?
+
+</Question>
+
+<Terms ids={["attention", "query", "key", "score", "weight", "position"]} />
+
+<Predict
+  id="rope-order"
+  question={<>We swap “dog” and the second “the”: same words, different order. Does the attention “cat” pays to “dog” change?</>}
+  options={["Yes, it changes", "No, it stays exactly the same", "It changes only a little"]}
+  answer={1}
+>
+  <OrderBlind />
+</Predict>
+
+<Takeaway>
+
+On its own, attention sees a <Term id="bag">bag of words</Term>: the same word gets the same attention wherever
+it stands. A model has to be *told* where each word is. RoPE is how Llama does it, and the rest of this page shows
+how.
+
+</Takeaway>
+
+<Deeper title="Two side notes">
+
+The causal mask of a decoder (each word only looks back) leaks a little order information, but far too little to
+read a sentence. And this small demo uses $\theta = 4$ instead of StoryBox's 10,000, so that five positions already
+make a visible difference.
+
+</Deeper>
+</Scene>
+
+<Scene id="clock" n={2} title="Turning arrows: one pair, one clock" kicker="the idea" minutes={5}>
+
+<Question>
+
+If you put a few extra words in front of a sentence, every word moves back. Should “cat” suddenly pay a different
+amount of attention to “dog”? It shouldn’t: they are still the same distance apart. RoPE makes sure of that with
+one trick. It **turns** each <Term id="query">query</Term> and <Term id="key">key</Term> by an angle that grows
+with its <Term id="position">position</Term>.
+
+To keep the picture simple, we look at just two numbers of the query and two of the key: one
+<Term id="pair">pair</Term>, drawn as an arrow. The <Term id="score">score</Term> is the
+<Term id="dot">dot product</Term> of the two arrows. It is large when they point the same way and negative when
+they point apart.
+
+</Question>
+
+<Predict
+  id="rope-shift"
+  question={<>Both words move 10 positions further into the text. What happens to their score?</>}
+  options={["It goes up", "It goes down", "It stays exactly the same", "It depends on the words"]}
+  answer={2}
+>
+  <PairClock />
+</Predict>
+
+<Takeaway>
+
+Moving both words turns both arrows by the same angle, so the angle between them, and with it the score, stays
+the same. The score depends only on the <Term id="distance">distance</Term> m − n, not on where in the text the
+two words are.
+
+</Takeaway>
+
+<Deeper title="The math: why only the distance counts">
+
+Turning the query by $m \cdot \text{speed}$ and the key by $n \cdot \text{speed}$ leaves an angle of
+$(\text{original angle}) + (m-n)\cdot\text{speed}$ between them. With rotation matrices $R_m$ it is one line,
+because $R_m^\top = R_{-m}$ and $R_{-m} R_n = R_{n-m}$:
+
+$$
+(R_m q)^\top (R_n k) \;=\; q^\top R_m^\top R_n\, k \;=\; q^\top R_{n-m}\, k .
+$$
+
+</Deeper>
+</Scene>
+
+<Scene id="speeds" n={3} title="Why many clocks at different speeds?" kicker="the design" minutes={5}>
+
+<Question>
+
+A real <Term id="headvec">head vector</Term> has many pairs: 32 in StoryBox. Each one turns at its own
+<Term id="speed">speed</Term>: the first pair by about one full turn every 6 positions, the last pair hardly at all.
+Why not use one speed for all of them? And does “only the distance counts” still hold for the whole vector?
+
+</Question>
+
+<Predict
+  id="rope-curves"
+  question={<>A query at position 20, 40 or 60 looks at a key 5 positions earlier (the same two vectors each time). Their three scores are …</>}
+  options={["All equal", "Larger for later positions", "Different, without a pattern"]}
+  answer={0}
+>
+  <ManyClocks />
+</Predict>
+
+<Takeaway>
+
+With all pairs together the score still depends only on the distance. Several speeds are needed because a fast pair
+repeats after a few positions: it sees short distances precisely but confuses longer ones. Slow pairs tell long
+distances apart. Together they work like the hands of a clock.
+
+</Takeaway>
+
+<Deeper title="The settings behind the speeds">
+
+Pair $i$ of a head vector with $d$ numbers turns $\theta^{-2i/d}$ radians per position, with
+<Term id="theta">θ</Term> = 10,000 in StoryBox. After the steps, two extra controls appear at the top of the
+widget: change `head_dim` and θ, and watch the clocks. A larger θ makes the last pairs slower, so they can tell
+apart even longer distances.
+
+</Deeper>
+</Scene>
+
+<Scene id="values" n={4} title="Why are only queries and keys turned?" kicker="a design choice" minutes={3}>
+
+<Question>
+
+Attention computes three vectors per word: a query, a key and a <Term id="value">value</Term>, the information that
+is passed on. RoPE turns the queries and the keys, but not the values. In the widget, a query pays (almost) all its
+attention to the word “dog”, so what it passes on is the value of “dog”. The same word appears in two texts, at two
+different positions.
+
+</Question>
+
+<Predict
+  id="rope-values"
+  question={<>If we also turned the values by their position, what would change?</>}
+  options={["Nothing", "The attention weights", "What is passed on: the same word would arrive differently depending on where it stands"]}
+  answer={2}
+>
+  <RotateValues />
+</Predict>
+
+<Takeaway>
+
+Position should decide *where to look*, not change *what is passed on*. That is why `apply_rope` turns only `q` and
+`k`, in every attention layer anew, and leaves the values alone. Turned values would send a different “dog” to the
+<Term id="residual">next layer</Term> at every position.
+
+</Takeaway>
+</Scene>
+
+<Scene id="code" n={5} title="From the picture to the code" kicker="the implementation" minutes={4}>
+
+<Question>
+
+In `storybox/model.py` all of this is two short functions. One surprise: the two numbers of a pair are **not
+neighbours**. Following Hugging Face's Llama, pair *i* is dimension *i* together with dimension *i + d/2*, one
+number from each half of the vector. <Term id="costable">rope_cos_sin</Term> computes all angles once, and
+<Term id="rotatehalf">rotate_half</Term> lets one line turn every pair.
+
+</Question>
+
+<Predict
+  id="rope-layout"
+  question={<>In StoryBox, which two numbers of a head vector with 8 numbers form pair 1?</>}
+  options={["x[1] and x[2]", "x[1] and x[5]", "x[2] and x[3]", "x[0] and x[1]"]}
+  answer={1}
+>
+  <CodeView />
+</Predict>
+
+<Takeaway>
+
+Pair *i* is `x[i]` and `x[i + d/2]`. `rope_cos_sin` stores every angle twice, once per half, and
+`x * cos + rotate_half(x) * sin` gives $a\cos - b\sin$ in the first half and $b\cos + a\sin$ in the second: the turn
+of scene 2, for all pairs at once.
+
+</Takeaway>
+
+<Deeper title="Why this layout and not neighbouring numbers?">
+
+The original RoPE paper pairs *neighbouring* numbers $(x_{2i}, x_{2i+1})$. Both layouts work, but a trained model
+only works with the layout it was trained with. StoryBox follows Hugging Face, so that `storybox/export.py` can turn
+a trained model into a `LlamaForCausalLM` just by renaming its parameters.
+
+</Deeper>
+</Scene>
+
+<ExplainIt
+  notebook="Notebook 4, Section 1.3"
+  questions={[
+    <span key="e1">Explain in two sentences why moving two words by the same number of positions does not change their RoPE score.</span>,
+    <span key="e2">Why does RoPE use many speeds instead of one? What goes wrong with only the fastest pair, and with only the slowest?</span>,
+    <span key="e3">Why are the values not turned? Describe what the next layer would receive if they were.</span>,
+    <span key="e4">For the mathematically inclined: show that (R<sub>m</sub> q)·(R<sub>n</sub> k) = qᵀ R<sub>n−m</sub> k. Which two properties of rotation matrices do you need?</span>,
+  ]}
+/>

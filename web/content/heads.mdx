@@ -1,0 +1,139 @@
+import { Scene, Predict, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Term, Terms } from "@/components/ui/Term";
+import { HeadExplorer } from "@/components/viz/chargpt/HeadExplorer";
+import { NameCopy } from "@/components/viz/chargpt/NameCopy";
+import { AblationRank, TrainingCurve } from "@/components/viz/chargpt/AblationRank";
+
+<PageIntro
+  kicker="Goes with Section 5.3 · about 20 minutes"
+  title="What do the heads of the trained model look at?"
+  lead="On the previous page the scores were made up. Here they come from a trained model: the character GPT of Notebook 2 (6 layers × 8 heads, 4.8 million parameters), trained with scripts/train_char_gpt.py for 15 minutes. It runs in your browser, so every map on this page is computed live, for any text you type."
+  goals={[
+    <span key="g1">that different heads of one model learn different jobs,</span>,
+    <span key="g2">how a head that looks back at an earlier copy lets the model repeat a name it has never seen,</span>,
+    <span key="g3">and which parts of the transformer the model can least do without.</span>,
+  ]}
+  note={<>How each scene works: answer a quick question (a guess is fine), follow the numbered steps next to the picture, then read the takeaway. The model is the same <Code>GPT</Code> as in <Code>char_gpt_model.py</Code>, rewritten in TypeScript and checked against PyTorch. It loads once (9.7 MB).</>}
+/>
+
+<Scene id="maps" n={1} title="Do all heads look at the same places?" kicker="48 attention maps" minutes={7}>
+
+<Question>
+
+Section 5.3 draws the attention maps of a few heads for the sentence “Tom and Sue went to the park. Tom saw a dog.”
+Here are all 48 <Term id="head">heads</Term> of the trained model for that sentence. Each small square is one
+head’s map: row t shows where character t looks. Click a character to see its row in the text itself.
+
+</Question>
+
+<Terms ids={["head", "weight", "mask"]} />
+
+<Predict
+  id="heads-explore"
+  question={<>In a head that keeps track of words, where does the letter “r” of “park” look?</>}
+  options={["At “a”, the letter right before it", "At the space in front of “park”", "At “Tom”, the first word"]}
+  answer={1}
+>
+  <HeadExplorer />
+</Predict>
+
+<Takeaway>
+
+Nobody told the heads what to do, yet they divided the work: one head marks where the current word began, several
+look at the last few characters, layer 0 looks far back at spaces and punctuation. These are the typical patterns
+the notebook names. A head is a learned way of choosing context, and a layer needs several of them.
+
+</Takeaway>
+</Scene>
+
+<Scene id="copy" n={2} title="How can the model repeat a name it has never seen?" kicker="induction heads" minutes={6}>
+
+<Question>
+
+A story invents a name, “Zorbina”, and then uses it again. The model can’t know the name from training, so the
+first time every letter is a surprise. Below every character: how many <Term id="bpc">bits</Term> the model needed
+for it. What happens the second time?
+
+</Question>
+
+<Terms ids={["bpc", "induction"]} />
+
+<Predict
+  id="heads-copy"
+  question={<>The second time the model reads “Zorbina”: how many bits does it need for the letters after the “Z”?</>}
+  options={["About as many as the first time", "Almost none", "More than the first time"]}
+  answer={1}
+>
+  <NameCopy />
+</Predict>
+
+<Takeaway>
+
+The model copies: at the second “Zo”, head 7 of layer 5 looks at the letter that followed “Zo” the first time, and
+that letter is the prediction. Such a head is called an <Term id="induction">induction head</Term>. Switching it off
+shows that this single head does most of the copying: the repeated name becomes almost as expensive as a new one.
+
+</Takeaway>
+
+<Deeper title="Why is this head in the last layer?">
+
+To look at “the letter after the earlier ‘Zo’”, a head needs keys that say “the character before me was ‘o’, and
+before that ‘Z’”. A character’s own embedding doesn’t contain that: an earlier layer first has to copy the
+preceding characters into each position, which is what heads like the local heads of Scene 1 can do. An induction
+head needs that first step, so it cannot work in layer 0.
+
+</Deeper>
+</Scene>
+
+<Scene id="ablations" n={3} title="Which part of the transformer matters most?" kicker="ablations" minutes={5}>
+
+<Question>
+
+Section 5.3 shows reference runs of seven <Term id="ablation">ablations</Term>: each removes or changes one part of
+the model and trains for the same time. Rank them before you look, as the notebook asks.
+
+</Question>
+
+<Terms ids={["ablation", "bpc"]} />
+
+<Predict
+  id="heads-ablate"
+  question={<>Which change hurts the most?</>}
+  options={["No residual connections", "64 instead of 256 characters of context", "No position embedding", "One head of size 256"]}
+  answer={0}
+>
+  <AblationRank />
+</Predict>
+
+<Takeaway>
+
+Without residual connections the six-layer model does not learn within the budget at all. The short context costs
+the most among the rest: a story needs more than the last 64 characters. Two layers, no layer normalisation or no
+position embedding cost a few hundredths of a bit each; the causal mask lets a position work out how many characters
+precede it even without a position embedding. One head of size 256 is as good as eight of size 32 for this model,
+and float32 loses only because it is slower.
+
+</Takeaway>
+
+<Deeper title="The model on this page">
+
+The reference runs had a short budget on the instructor’s GPU; the model on this page trained for 15 minutes on a
+Colab GPU, so its loss is lower and not comparable with the table.
+
+<TrainingCurve />
+
+</Deeper>
+</Scene>
+
+<ExplainIt
+  notebook="Notebook 2, Section 5.3"
+  questions={[
+    <span key="e1">Describe the job of two different heads of the trained model. How can you tell from a map what a head does?</span>,
+    <span key="e2">Why does the model need almost no bits for a made-up name the second time? Which head is responsible, and how do you know?</span>,
+    <span key="e3">Why can an induction head not be in layer 0?</span>,
+    <span key="e4">Why does removing the residual connections hurt so much more than removing a layer normalisation?</span>,
+    <span key="e5">float32 ends 0.09 bits behind the baseline. Is float32 a worse model? Explain with the number of steps.</span>,
+  ]}
+/>

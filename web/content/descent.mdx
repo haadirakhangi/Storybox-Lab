@@ -1,0 +1,134 @@
+import { Scene, Predict, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Term, Terms } from "@/components/ui/Term";
+import { StepSize } from "@/components/viz/bigram/StepSize";
+import { SoftmaxCE } from "@/components/viz/bigram/SoftmaxCE";
+import { NeuralTrain } from "@/components/viz/bigram/NeuralTrain";
+
+<PageIntro
+  kicker="Goes with Sections 5 and 6 · about 15 minutes"
+  title="How does gradient descent find the counted answer?"
+  lead="Counting works for one character of context, but not for hundreds. Neural networks instead learn their parameters by gradient descent. On this page you see what the learning rate does, how logits become probabilities and a loss, and then train the neural bigram model of Section 6 in your browser, on the real stories, until it arrives where counting got in one pass."
+  goals={[
+    <span key="g1">why a learning rate can be too small, just right, or too large,</span>,
+    <span key="g2">how the softmax turns logits into probabilities and what the cross-entropy measures,</span>,
+    <span key="g3">why the softmax must subtract the largest logit,</span>,
+    <span key="g4">and why the neural bigram ends exactly where the counting bigram is.</span>,
+  ]}
+  note={<>How each scene works: answer a quick question (a guess is fine), follow the numbered steps next to the picture, then read the takeaway. The training runs PyTorch's Adam update in your browser on the 16 million character pairs of <Code>stories_small.jsonl</Code>; it is checked step by step against PyTorch.</>}
+/>
+
+<Scene id="lr" n={1} title="How big should a step be?" kicker="the learning rate" minutes={4}>
+
+<Question>
+
+<Term id="gd">Gradient descent</Term> moves a parameter against its <Term id="gradient">gradient</Term>, scaled by the
+<Term id="lr">learning rate</Term> η: w ← w − η · f′(w). Section 5.2 tries it on the simplest possible loss,
+f(w) = (w − 3)² + 1, starting at w = −2. The minimum is at w = 3.
+
+</Question>
+
+<Terms ids={["gd", "gradient", "lr"]} />
+
+<Predict
+  id="gd-lr"
+  question={<>With η = 0.9, what does w do?</>}
+  options={["It creeps towards 3 from one side", "It jumps back and forth across 3, getting closer", "It flies off to infinity"]}
+  answer={1}
+>
+  <StepSize />
+</Predict>
+
+<Takeaway>
+
+For this parabola one step multiplies the distance to the minimum by 1 − 2η. Below 0.5 it creeps, at 0.5 it lands, between
+0.5 and 1 it zigzags but converges, above 1 it diverges. A network's loss has no formula for the best η, and its
+curvature changes during training: that is why the learning rate is the first setting everyone tunes.
+
+</Takeaway>
+</Scene>
+
+<Scene id="softmax" n={2} title="From logits to a loss" kicker="softmax and cross-entropy" minutes={4}>
+
+<Question>
+
+The neural bigram is a matrix W with one row of <Term id="logits">logits</Term> per character: one score for every
+possible next character. The <Term id="softmax">softmax</Term> turns a row into probabilities, and the
+<Term id="crossentropy">cross-entropy</Term> is the surprise of the character that came, −ln p, in nats instead of
+bits (Section 6.1). Here are five of the logits in the row of “q”.
+
+</Question>
+
+<Terms ids={["logits", "softmax", "crossentropy"]} />
+
+<Predict
+  id="gd-softmax"
+  question={<>You add 5 to every logit of the row. What happens to the probabilities?</>}
+  options={["The largest one grows", "Nothing changes", "They all move closer together"]}
+  answer={1}
+>
+  <SoftmaxCE />
+</Predict>
+
+<Takeaway>
+
+The softmax only depends on the differences between logits, which is why all-zero logits mean “every character equally
+likely”, and why subtracting the largest logit is free. That subtraction is necessary: e^z overflows float32 above
+z ≈ 88.7, and one overflow turns the loss and every gradient into NaN. The loss falls as the probability of the correct
+character rises; at 100% it is 0.
+
+</Takeaway>
+</Scene>
+
+<Scene id="train" n={3} title="Can gradient descent find the counts?" kicker="the neural bigram" minutes={6}>
+
+<Question>
+
+Section 6.2 trains W from zeros. Each step draws a <Term id="minibatch">mini-batch</Term> of random positions of the
+training text, computes the cross-entropy of the next characters, and lets <Term id="adam">Adam</Term> update W. The
+model sees one character of context, exactly like the counting bigram.
+
+</Question>
+
+<Terms ids={["minibatch", "adam", "validation"]} />
+
+<Predict
+  id="gd-train"
+  question={<>Where does the validation loss of the neural bigram end, compared with the counting bigram (3.30 bits)?</>}
+  options={["Clearly below it", "At the same value", "Clearly above it"]}
+  answer={1}
+>
+  <NeuralTrain />
+</Predict>
+
+<Takeaway>
+
+Both models end at the same bits per character because they are the same model. A softmax row can represent any
+distribution over the next character, and the cross-entropy is lowest when that distribution matches the observed
+frequencies, which is exactly the counting estimate. The neural version is the template for every later model: from
+Notebook 2 on, only the function that turns the context into logits changes. The loss, the training loop and the
+evaluation stay the same.
+
+</Takeaway>
+
+<Deeper title="Why is the neural model slightly above the counts?">
+
+With a constant learning rate and random mini-batches, every step still moves W a little in a random direction, so the
+loss hovers a few thousandths above the minimum. A larger batch makes each step less noisy, and a learning rate that
+decreases towards the end lets the model settle. The gradient over all 16 million pairs at once reaches the counting
+model to four decimals, but costs as much as counting itself.
+
+</Deeper>
+</Scene>
+
+<ExplainIt
+  notebook="Notebook 1, Sections 5 and 6"
+  questions={[
+    <span key="e1">On f(w) = (w − 3)² + 1, which learning rates converge, and which diverge? Explain with the factor 1 − 2η.</span>,
+    <span key="e2">Why does adding the same number to every logit not change the probabilities? What does that have to do with all-zero logits?</span>,
+    <span key="e3">Why does a naive softmax produce NaN for large logits, and how does subtracting the maximum fix it?</span>,
+    <span key="e4">The neural bigram and the counting bigram reach the same bits per character. Why can the neural one not be better?</span>,
+    <span key="e5">What happens with learning rate 0.01, and with 1? Relate it to the parabola.</span>,
+  ]}
+/>

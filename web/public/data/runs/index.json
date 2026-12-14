@@ -1,0 +1,104 @@
+[
+ {
+  "name": "baseline",
+  "group": "baseline",
+  "label": "Baseline (clean data)",
+  "final_bpb": 0.49229153786631996,
+  "diverged": null
+ },
+ {
+  "name": "const_lr",
+  "group": "optim",
+  "label": "Constant learning rate (no cosine decay)",
+  "final_bpb": 0.5336420686252501,
+  "diverged": null
+ },
+ {
+  "name": "half_tokens",
+  "group": "data",
+  "label": "Clean data, half the tokens (75M)",
+  "final_bpb": 0.5271664982407683,
+  "diverged": null
+ },
+ {
+  "name": "lr_high",
+  "group": "optim",
+  "label": "Learning rate x3.3 (1e-2)",
+  "final_bpb": 0.9173859168938722,
+  "diverged": null
+ },
+ {
+  "name": "lr_low",
+  "group": "optim",
+  "label": "Learning rate x1/3 (1e-3)",
+  "final_bpb": 0.5022177017867758,
+  "diverged": null
+ },
+ {
+  "name": "lr_xhigh",
+  "group": "optim",
+  "label": "Learning rate x10 (3e-2)",
+  "final_bpb": null,
+  "diverged": {
+   "diverged": true,
+   "last_logged_step": 190,
+   "message": "FloatingPointError: loss is nan at step 200"
+  }
+ },
+ {
+  "name": "no_clip",
+  "group": "optim",
+  "label": "No gradient clipping",
+  "final_bpb": 0.49046147894886327,
+  "diverged": null
+ },
+ {
+  "name": "no_warmup",
+  "group": "optim",
+  "label": "No warmup",
+  "final_bpb": 0.5266593102366294,
+  "diverged": null
+ },
+ {
+  "name": "raw",
+  "group": "data",
+  "label": "Raw crawl instead of the clean corpus",
+  "final_bpb": 0.5422566640079076,
+  "diverged": null
+ },
+ {
+  "name": "seed1",
+  "group": "noise",
+  "label": "Baseline, other random seed",
+  "final_bpb": 0.48744806888036935,
+  "diverged": null
+ },
+ {
+  "name": "sys_base",
+  "group": "systems",
+  "label": "Systems baseline (fp16, micro-batch 16, 20M tokens)",
+  "final_bpb": 0.6454254899600445,
+  "diverged": null
+ },
+ {
+  "name": "sys_fp32",
+  "group": "systems",
+  "label": "fp32 instead of fp16 autocast",
+  "final_bpb": 0.6439110194470782,
+  "diverged": null
+ },
+ {
+  "name": "sys_mb4",
+  "group": "systems",
+  "label": "Micro-batch 4 (16 accumulation steps)",
+  "final_bpb": 0.6452853862592163,
+  "diverged": null
+ },
+ {
+  "name": "sys_mb64",
+  "group": "systems",
+  "label": "Micro-batch 64 (no accumulation)",
+  "final_bpb": 0.6452551417299851,
+  "diverged": null
+ }
+]

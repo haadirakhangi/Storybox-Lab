@@ -1,0 +1,35 @@
+{
+  "name": "StoryBox model (10M parameters, clean data)",
+  "params": 10244160,
+  "d_model": 320,
+  "n_layers": 6,
+  "context_length": 512,
+  "vocab_size": 8192,
+  "eot_id": 0,
+  "tokens": 150011904,
+  "weights": "int8 (dynamic quantisation, per channel)",
+  "bytes": 11121382,
+  "verification": [
+    {
+      "prompt": "Once upon a time",
+      "max_logit_diff": 0.39800477027893066,
+      "greedy_tokens_identical": "29/40",
+      "torch": ", there was a little girl named Lily. She had a big, red ball that she loved to play with. One day, she went to the park with her mom.\nAt the park,",
+      "onnx": ", there was a little boy named Tim. Tim had a big, red ball that he loved to play with. One day, Tim went to the park with his mom. He took his ball with"
+    },
+    {
+      "prompt": "Lily and her mom went to the",
+      "max_logit_diff": 0.7438669204711914,
+      "greedy_tokens_identical": "3/40",
+      "torch": " park. Lily liked to play on the swings and the slide. She saw a big slide and wanted to go on it. She asked her mom, \"Can I go on the slide, please?\"",
+      "onnx": " store. Lily saw a big, red ball. She wanted it very much. She asked her mom, \"Can I have the ball, please?\"\nHer mom said, \"No, Lily."
+    },
+    {
+      "prompt": "Tom was very sad because",
+      "max_logit_diff": 0.7908804416656494,
+      "greedy_tokens_identical": "22/40",
+      "torch": " he had a big red ball. He loved to play with it all day. One day, Tom saw a little girl named Sue. Sue was playing with her ball. Tom wanted to play with Sue",
+      "onnx": " he had a big red ball. He loved to play with it all day. One day, Tom saw a big dog. The dog was not nice. It barked and ran at Tom. Tom was"
+    }
+  ]
+}

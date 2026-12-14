@@ -1,0 +1,169 @@
+import { Scene, Predict, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Refresher, OutputRefresher } from "@/components/ui/Refresher";
+import { Term, Terms } from "@/components/ui/Term";
+import { SamplingStatus } from "@/components/viz/sampling/SamplingData";
+import { TemperatureView, TopKPView, CompoundView } from "@/components/viz/sampling/widgets";
+import { LiveModel } from "@/components/viz/sampling/LiveModel";
+
+<PageIntro
+  kicker="Goes with Section 3 (and Notebook 1) · about 20 minutes"
+  title="How does a model turn probabilities into a story?"
+  lead="A trained model doesn’t write a story by itself. At every step it gives each possible next token a probability, and we draw one. How we draw decides whether the story is dull, lively or nonsense. Here you control the drawing, on the real distributions of a trained StoryBox model."
+  goals={[
+    <span key="g1">what the temperature does, and why it is the same dial as in Notebook 1,</span>,
+    <span key="g2">why a fixed top-k cuts too much in some steps and too little in others, and what top-p does instead,</span>,
+    <span key="g3">why a small chance of an odd word per step becomes a near-certainty over a whole story,</span>,
+    <span key="g4">and why writing gets slower as the text grows, unless the model keeps a KV cache.</span>,
+  ]}
+  note={<>How each scene works: answer a quick question (a guess is fine), follow the numbered steps next to the picture, then read the takeaway. The filtering uses the same steps as <Code>sample_next</Code> in <Code>storybox/generate.py</Code>.</>}
+/>
+
+<SamplingStatus />
+
+<Refresher title="What does a language model actually output? A one-minute refresher">
+  <OutputRefresher />
+</Refresher>
+
+<Scene id="temperature" n={1} title="What does the temperature do?" kicker="one dial" minutes={4}>
+
+<Question>
+
+After “Once upon a time, there was a little”, the model might give “girl” 30%, “boy” 20%, and so on. Before drawing, we can make these
+numbers more extreme or flatter them with one dial, the <Term id="temperature">temperature</Term>. You already used
+it in Notebook 1 on the bigram counts.
+
+</Question>
+
+<Terms ids={["distribution", "logits", "sampling", "entropy", "greedy"]} />
+
+<Predict
+  id="samp-temp"
+  question={<>The temperature drops from 1 to 0.5. What happens to the probability of the most likely word?</>}
+  options={["It goes up", "It stays the same", "It goes down", "It depends on the text"]}
+  answer={0}
+>
+  <TemperatureView />
+</Predict>
+
+<Takeaway>
+
+Below 1 the temperature sharpens the distribution: likely words get likelier, rare ones rarer, and the model plays it
+safe. Above 1 it flattens everything and lets rare words through. At 0 the model always takes its favourite and writes
+the same story every time.
+
+</Takeaway>
+
+<Deeper title="The math: why this is Notebook 1’s p^(1/τ)">
+
+`sample_next` divides the logits by $\tau$ before the softmax. Since $e^{\ell/\tau} = (e^{\ell})^{1/\tau}$, that is
+exactly raising each probability to the power $1/\tau$ and rescaling them to add up to 1, as in Notebook 1. After the
+steps, the widget shows both computations side by side. The favourite always gains when $\tau$ falls, because its
+logit is the largest, so dividing by a smaller $\tau$ pulls it furthest ahead.
+
+</Deeper>
+</Scene>
+
+<Scene id="topk" n={2} title="Cutting off the unlikely words: top-k or top-p?" kicker="two filters" minutes={4}>
+
+<Question>
+
+Temperature reshapes the bars, but even at a low temperature every one of the 8,192 tokens can still be drawn.
+Filters throw the unlikely ones away before drawing. <Term id="topk">Top-k</Term> keeps a fixed **number** of tokens.
+<Term id="topp">Top-p</Term> keeps a fixed amount of **probability**. The widget shows two texts: one where the model
+is sure what comes next, and one where it isn’t.
+
+</Question>
+
+<Predict
+  id="samp-topk"
+  question={<>The model gives one word 95% probability. With top-k = 50 or with top-p = 0.9, which keeps fewer words?</>}
+  options={["top-k = 50", "top-p = 0.9", "Both keep the same number"]}
+  answer={1}
+>
+  <TopKPView />
+</Predict>
+
+<Takeaway>
+
+A fixed k can’t fit every step: a small k cuts good words when the model is unsure, a large k keeps junk when it is
+sure. Top-p keeps as many words as it takes to reach, say, 90% of the probability: one word when the model is sure,
+many when it isn’t.
+
+</Takeaway>
+
+<Deeper title="Why the course uses top-k anyway">
+
+Top-k is simpler and was standard in GPT-2-era code. StoryBox’s `generate.py` has both: you implement top-k in
+`sample_next`, and `top_p_filter` is given. Both can also be combined.
+
+</Deeper>
+</Scene>
+
+<Scene id="compound" n={3} title="Why do long stories go off the rails?" kicker="150 draws" minutes={4}>
+
+<Question>
+
+One unlikely word rarely hurts. But a story is 150 tokens or more, and each one is a new draw. The stories below were
+written by the model at temperature 1 without any filter. For every step, the export recorded how much probability lay
+outside the top *k* words: the <Term id="tail">tail</Term>.
+
+</Question>
+
+<Predict
+  id="samp-compound"
+  question={<>Suppose every step leaves 2% of the probability outside the top 50. Over 150 steps, how likely is at least one word from outside the top 50?</>}
+  options={["About 2%", "About 30%", "About 95%"]}
+  answer={2}
+>
+  <CompoundView />
+</Predict>
+
+<Takeaway>
+
+The chance of *never* hitting the tail is a product of 150 numbers just below 1, and it shrinks fast:
+$1 - 0.98^{150} \approx 95\%$. So almost every story contains a few odd words. Some are harmless surprises, some derail
+the story. A lower temperature or top-k makes them rarer.
+
+</Takeaway>
+</Scene>
+
+<Scene id="live" n={4} title="Write with the real model" kicker="your turn" minutes={5}>
+
+<Question>
+
+The trained model runs right here in your browser. Choose a beginning, watch the distribution at every step, and see
+the temperature change the story. One more thing to watch: how long each step takes.
+
+</Question>
+
+<Terms ids={["kvcache"]} />
+
+<Predict
+  id="samp-live"
+  question={<>The browser re-reads the whole text at every step. Compared with the 10th word, the 150th word takes …</>}
+  options={["about as long", "longer", "less time"]}
+  answer={1}
+>
+  <LiveModel />
+</Predict>
+
+<Takeaway>
+
+Without a cache, every step runs the model over the whole text so far, so writing slows down as the story grows. The
+<Term id="kvcache">KV cache</Term> in `storybox/model.py` stores the keys and values of earlier tokens, so that each
+step only processes the new one. That is why `generate` is fast.
+
+</Takeaway>
+</Scene>
+
+<ExplainIt
+  notebook="Notebook 4, Section 3.2"
+  questions={[
+    <span key="e1">Explain in two sentences what the temperature does to the distribution, and what happens at 0.</span>,
+    <span key="e2">Describe one step where top-k = 50 keeps too many words and one where it keeps too few. What would top-p do in each?</span>,
+    <span key="e3">Why do long stories almost always contain a few odd words, even if each step has only a small tail?</span>,
+    <span key="e4">For the mathematically inclined: show that dividing the logits by τ gives the same distribution as Notebook 1’s p<sup>1/τ</sup>, rescaled.</span>,
+  ]}
+/>

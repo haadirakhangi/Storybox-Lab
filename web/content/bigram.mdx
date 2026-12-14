@@ -1,0 +1,195 @@
+import { Scene, Predict, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Term, Terms } from "@/components/ui/Term";
+import { LongTail } from "@/components/viz/bigram/LongTail";
+import { CountTable } from "@/components/viz/bigram/CountTable";
+import { Sampler } from "@/components/viz/bigram/Sampler";
+import { Surprise } from "@/components/viz/bigram/Surprise";
+import { Smoothing } from "@/components/viz/bigram/Smoothing";
+
+<PageIntro
+  kicker="Goes with Sections 1.5, 3 and 4.4 · about 20 minutes"
+  title="What can a model with one character of memory do?"
+  lead="Notebook 1 builds its first language model by counting which character follows which. On this page you use that model on the real stories of the notebook: you see why it works with characters instead of words, read its table, let it write, measure it in bits per character, and find out why it needs smoothing."
+  goals={[
+    <span key="g1">why the models of the course do not use one token per word,</span>,
+    <span key="g2">what one row of the bigram table says, and what the model cannot know,</span>,
+    <span key="g3">how a model writes text one character at a time,</span>,
+    <span key="g4">what bits per character measure, and why lower is better,</span>,
+    <span key="g5">and why add-α smoothing is needed, and when α matters.</span>,
+  ]}
+  note={<>How each scene works: answer a quick question (a guess is fine), follow the numbered steps next to the picture, then read the takeaway. All numbers come from the notebook's own data, <Code>stories_small.jsonl</Code> (16 million characters) and the validation stories, counted with the notebook's definitions and checked against PyTorch.</>}
+/>
+
+<Scene id="words" n={1} title="Why characters, not words?" kicker="the long tail" minutes={3}>
+
+<Question>
+
+A language model needs a <Term id="vocab">vocabulary</Term>: the symbols it reads and writes. Whole words would be the
+obvious choice. Section 1.5 counts the words of the stories and sorts them by frequency. Here is that count.
+
+</Question>
+
+<Terms ids={["vocab", "zipf"]} />
+
+<Predict
+  id="bg-tail"
+  question={<>The stories contain about 9,800 different words. What share of all the words in the stories are the 100 most frequent ones?</>}
+  options={["About 10%", "About 35%", "About 65%", "About 95%"]}
+  answer={2}
+>
+  <LongTail />
+</Predict>
+
+<Takeaway>
+
+A few hundred words make up most of the text, and thousands of words appear only a handful of times. A model with one
+token per word would need a large vocabulary, see almost no examples of most of its tokens, and still meet words it
+has never seen. Characters avoid all three problems: 82 symbols, and even the rarest letter, q, occurs thousands of times. The price is longer
+sequences, and Notebook 3 finds a middle way with subword tokens.
+
+</Takeaway>
+</Scene>
+
+<Scene id="counts" n={2} title="What follows a character?" kicker="the count table" minutes={4}>
+
+<Question>
+
+The <Term id="bigram">bigram model</Term> predicts the next character from the current one only. To build it, count
+every pair of neighbouring characters in the training text (Section 3.1) and turn each row of counts into
+probabilities. Section 4.4 draws the result as a heat map; here it is, for the letters and the space.
+
+</Question>
+
+<Terms ids={["bigram", "distribution"]} />
+
+<Predict
+  id="bg-counts"
+  question={<>In the stories, how often is “q” followed by “u”?</>}
+  options={["About 30% of the time", "About 70% of the time", "Practically always"]}
+  answer={2}
+>
+  <CountTable />
+</Predict>
+
+<Takeaway>
+
+Each row of the table is a probability distribution over the next character. Some rows are almost certain (after “q”
+comes “u”), others leave many options (after a space, any word can start). The table is the whole model: 82 × 82
+numbers, and nothing about what came before the current character.
+
+</Takeaway>
+</Scene>
+
+<Scene id="sample" n={3} title="How does the model write?" kicker="sampling" minutes={4}>
+
+<Question>
+
+To write, the model starts after the story separator “|”, draws the next character at random with the probabilities
+of the current row, appends it, and repeats with the row of the new character (Section 3.2). This is
+<Term id="sampling">sampling</Term>, and every language model of the course writes this way.
+
+</Question>
+
+<Terms ids={["sampling"]} />
+
+<Predict
+  id="bg-sample"
+  question={<>The model writes a story of a few hundred characters. What share of its “words” are real words of the stories?</>}
+  options={["Almost all", "About a third", "Almost none"]}
+  answer={1}
+>
+  <Sampler />
+</Predict>
+
+<Takeaway>
+
+The bigram model reproduces the texture of the stories: letter frequencies, word lengths, spaces and punctuation in
+plausible places, and short frequent words such as “the” and “he”. Longer words need more than one character of
+memory: the model has forgotten the beginning of a word by the time it reaches the end.
+
+</Takeaway>
+</Scene>
+
+<Scene id="bits" n={4} title="How surprised is the model?" kicker="bits per character" minutes={4}>
+
+<Question>
+
+The samples look better than random letters, but how much better? Section 3.3 measures every model the same way: the
+<Term id="surprise">surprise</Term> −log₂ p of each character that actually comes, averaged over stories the model has
+never seen. The result is in <Term id="bpc">bits per character</Term>, and lower is better.
+
+</Question>
+
+<Terms ids={["surprise", "bpc", "unigram", "validation"]} />
+
+<Predict
+  id="bg-bits"
+  question={<>Which letter of “queen” costs the bigram model the most bits, in “… there was a queen.”?</>}
+  options={["The q", "The u", "The first e", "The n"]}
+  answer={0}
+>
+  <Surprise />
+</Predict>
+
+<Takeaway>
+
+Knowing nothing costs log₂ 82 = 6.36 bits per character. Character frequencies bring it to 4.41, and one character of
+context to 3.30. The surprise is low where the context decides (u after q) and high where it does not (the first letter
+of a word). Every model of the course is measured this way, and the bigram's 3.30 is the baseline that every later
+model has to beat.
+
+</Takeaway>
+
+<Deeper title="Why bits?">
+
+An arithmetic coder driven by the model compresses a text to almost exactly its bits per character. Each bit saved
+per character halves the number of equally likely continuations the model has to choose from: 3.3 bits is like
+choosing among about 10 equally likely characters, 6.4 bits among all 82.
+
+</Deeper>
+</Scene>
+
+<Scene id="alpha" n={5} title="What about pairs the model has never seen?" kicker="add-α smoothing" minutes={5}>
+
+<Question>
+
+A pair that never occurs in the training text gets probability 0, and a probability of 0 means infinite surprise.
+<Term id="smoothing">Add-α smoothing</Term> pretends that every pair occurred α extra times. The notebook uses α = 1.
+How much does the choice matter?
+
+</Question>
+
+<Terms ids={["smoothing", "validation"]} />
+
+<Predict
+  id="bg-alpha"
+  question={<>Without smoothing (α = 0), the bigram model's bits per character on the validation stories are …</>}
+  options={["a little lower than with α = 1", "about the same as with α = 1", "infinite"]}
+  answer={2}
+>
+  <Smoothing />
+</Predict>
+
+<Takeaway>
+
+One unseen pair is enough to make the average infinite, so a model must never give probability 0. How much α changes
+depends on the data. With 16 million characters the counts are large, and α between 0.001 and 10 hardly matters. With
+2,000 characters the model fits its own training text far better than new stories, and the best α is a balance:
+trust the counts, but not too much. Training text against validation text is the first instance of the gap between
+fitting and generalising that the course keeps measuring.
+
+</Takeaway>
+</Scene>
+
+<ExplainIt
+  notebook="Notebook 1, Sections 1.5 and 3"
+  questions={[
+    <span key="e1">Why do the models of Notebooks 1 and 2 use characters rather than words? Use the long tail in your answer.</span>,
+    <span key="e2">What does one row of the bigram table contain, and what information is the model missing?</span>,
+    <span key="e3">Why does the bigram model write short real words but almost never long ones?</span>,
+    <span key="e4">What do 6.36, 4.41 and 3.30 bits per character mean? Which model has which, and why are they ordered this way?</span>,
+    <span key="e5">Why is the validation loss infinite at α = 0, and why does α matter more for a short training text?</span>,
+  ]}
+/>

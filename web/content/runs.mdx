@@ -1,0 +1,163 @@
+import { Scene, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Term, Terms } from "@/components/ui/Term";
+import { RunsStatus } from "@/components/viz/runs/RunsData";
+import { ReadCurve } from "@/components/viz/runs/ReadCurve";
+import { RunExplorer, PredictionScore, Verdicts } from "@/components/viz/runs/RunExplorer";
+
+<PageIntro
+  kicker="Goes with Sections 2.4, 4 and 5 · about 25 minutes"
+  title="What changes if we change one setting?"
+  lead="Training a model means choosing many settings: which data, which learning rate, warmup or not, which precision. Here are real training runs of the StoryBox model, each differing from a baseline in exactly one setting. Guess what the change does, then look at what really happened."
+  goals={[
+    <span key="g1">how to read a training curve,</span>,
+    <span key="g2">how different two identical runs are, and why you need that number before you compare anything,</span>,
+    <span key="g3">what cleaning the data bought, and whether junk only wastes training or actively hurts,</span>,
+    <span key="g4">what the learning rate, warmup, clipping and the cosine decay each do,</span>,
+    <span key="g5">and why the micro-batch size changes speed and memory but not the result.</span>,
+  ]}
+  note={<>Every run is the Notebook 4 ablation model (about 10M parameters, 150M tokens), trained with the unchanged <Code>python -m storybox.train</Code>. Each card asks for your guess before it shows the run.</>}
+/>
+
+<RunsStatus />
+
+<Scene id="read" n={1} title="How do you read a training curve?" kicker="the basics" minutes={3}>
+
+<Question>
+
+Every run on this page is shown as a curve: how well the model predicts new stories, measured again and again during
+training. Before comparing runs, let's read one.
+
+</Question>
+
+<Terms ids={["run", "bpb", "validation"]} />
+
+<ReadCurve />
+
+<Takeaway>
+
+A training curve falls quickly at first and then flattens. Runs are compared by where they end: the lower the final
+bits per byte, the better the model. Because the curve is flat by then, differences between runs are often small.
+
+</Takeaway>
+</Scene>
+
+<Scene id="noise" n={2} title="How different are two identical runs?" kicker="the yardstick" minutes={3}>
+
+<Question>
+
+Train the same model twice with exactly the same settings, and the two runs still end slightly apart, because the
+<Term id="seed">random seed</Term> decides the initial weights and the order of the training data. How big is that
+difference? You need this number before you can say a change “helped”.
+
+</Question>
+
+<RunExplorer id="v1" kind="noise" variants={["seed1"]} />
+
+<Takeaway>
+
+<Verdicts names={["seed1"]} />
+
+On this page, a change counts as “about the same” if it moves the final result by less than twice this gap. With one
+run per setting, smaller differences can’t be told apart from luck.
+
+</Takeaway>
+</Scene>
+
+<Scene id="data" n={3} title="What did cleaning the data buy?" kicker="Notebook 3 → Notebook 4" minutes={5}>
+
+<Question>
+
+Notebook 3 threw away about half of the web crawl: boilerplate, duplicates, broken text. Was it worth it? The baseline
+was trained on the clean corpus. One run here used the raw crawl instead, and one used the clean corpus but only half
+as many tokens.
+
+</Question>
+
+<RunExplorer id="v2" kind="quality" variants={["raw", "half_tokens"]} />
+
+<Takeaway>
+
+<Verdicts names={["raw", "half_tokens"]} />
+
+Compare the two: if raw ≈ clean-with-half-the-tokens, the junk mostly **wastes** training, because the raw model saw
+only about half as much real story text. If raw is clearly worse than that, the junk **actively hurts**.
+
+</Takeaway>
+
+<Deeper title="Two things that make this comparison tricky">
+
+The validation stories are cleaned text, so part of a gap can come from the format (leftover HTML, broken
+characters, curly quotes) rather than from “quality”. And the training loss of the raw run is measured on raw text, so
+under “more charts” compare its *shape* with the baseline, not its level.
+
+</Deeper>
+</Scene>
+
+<Scene id="optim" n={4} title="Learning rate, warmup, clipping, decay" kicker="optimisation" minutes={6}>
+
+<Question>
+
+The baseline trains with a peak <Term id="lr">learning rate</Term> of 0.003, a short <Term id="warmup">warmup</Term>,
+a <Term id="cosine">cosine decay</Term> to the end, and <Term id="clipping">gradient clipping</Term>. Each card
+removes or changes one of these. The two small charts under the main one show the learning rate and the
+<Term id="gradnorm">gradient norm</Term> over the run.
+
+</Question>
+
+<RunExplorer id="v3" kind="quality" variants={["lr_low", "lr_high", "lr_xhigh", "no_warmup", "no_clip", "const_lr"]} guided={["lr_xhigh", "no_warmup", "const_lr"]} charts={["lr", "grad"]} />
+
+<Takeaway>
+
+<Verdicts names={["lr_low", "lr_high", "lr_xhigh", "no_warmup", "no_clip", "const_lr"]} />
+
+Too small a learning rate learns slowly; too large a one makes training unstable or breaks it. Warmup and clipping
+protect the start, when gradients are large. The cosine decay pays off at the end. Whether each one matters *here* is
+in the sentences above.
+
+</Takeaway>
+</Scene>
+
+<Scene id="systems" n={5} title="Precision and micro-batches" kicker="systems" minutes={5}>
+
+<Question>
+
+A GPU can’t hold all 32,768 tokens of one update at once, so `train_step` splits them into
+<Term id="microbatch">micro-batches</Term> and adds up their gradients. And it computes in <Term id="fp16">fp16</Term>
+where it can. These short runs ask: does that change the result, the speed, or the memory? The x-axis starts on
+wall-clock time here.
+
+</Question>
+
+<RunExplorer id="v4" kind="systems" variants={["sys_fp32", "sys_mb4", "sys_mb64"]} guided={["sys_mb4", "sys_fp32"]} defaultX="time" />
+
+<Takeaway>
+
+<Verdicts names={["sys_fp32", "sys_mb4", "sys_mb64"]} />
+
+Splitting a batch into micro-batches computes the same update, so the quality doesn’t change, but the memory and the
+speed do. Precision changes the arithmetic, not the algorithm: compare the curves over tokens and over time.
+
+</Takeaway>
+
+<Deeper title="Why micro-batches give the same update">
+
+Each micro-batch contributes its mean loss divided by `accum` (Notebook 4, Section 2.2). For micro-batches of equal
+size, the sum of those gradients is exactly the gradient of the mean loss over the whole batch. Only the rounding
+differs.
+
+</Deeper>
+</Scene>
+
+<PredictionScore />
+
+<ExplainIt
+  notebook="Notebook 4, Section 4.2"
+  questions={[
+    <span key="e1">Which differences on this page are bigger than the gap between two identical runs? Why do you need that gap first?</span>,
+    <span key="e2">Compare raw, clean, and clean with half the tokens. What does that tell you about why cleaning helps?</span>,
+    <span key="e3">Point to the curve that shows what warmup or clipping protects against, and explain what happens there.</span>,
+    <span key="e4">Micro-batch 4 and micro-batch 64 end at the same quality but need very different amounts of GPU memory. Use <code className="font-mono text-[0.9em]">train_step</code> to explain both.</span>,
+  ]}
+/>

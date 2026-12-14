@@ -1,0 +1,209 @@
+import { Scene, Predict, Takeaway, Deeper, Question } from "@/components/ui/Scene";
+import { ExplainIt } from "@/components/ui/PageShell";
+import { PageIntro, Code } from "@/components/ui/PageIntro";
+import { Term, Terms } from "@/components/ui/Term";
+import { ExactDup } from "@/components/viz/dedup/ExactDup";
+import { Shingles } from "@/components/viz/dedup/Shingles";
+import { MinHashDemo } from "@/components/viz/dedup/MinHashDemo";
+import { BandsRows } from "@/components/viz/dedup/BandsRows";
+import { RealPairs } from "@/components/viz/dedup/RealPairs";
+
+<PageIntro
+  kicker="Goes with Section 6 · about 20 minutes"
+  title="Which documents does MinHash flag as near-duplicates?"
+  lead="A web crawl contains the same story many times: copied, reformatted, with a sentence added or a name changed. A model trained on many copies memorises them, so they have to go. But comparing every pair of 3.2 million documents would take five trillion comparisons. On this page you take apart the trick that avoids this, one step at a time, and then try it on real documents of the Notebook 3 crawl."
+  goals={[
+    <span key="g1">why an exact hash finds only copies that are identical after normalising,</span>,
+    <span key="g2">how shingles and the Jaccard similarity measure how much two texts overlap,</span>,
+    <span key="g3">why 128 MinHash numbers are enough to estimate that overlap,</span>,
+    <span key="g4">how bands and rows decide which pairs are compared at all,</span>,
+    <span key="g5">and which kinds of near duplicates the pipeline of Notebook 3 finds, and which it misses.</span>,
+  ]}
+  note={<>How each scene works: answer a quick question (a guess is fine), follow the numbered steps next to the picture, then read the takeaway. Every number on this page is computed with the same functions as <Code>storybox/dedup.py</Code>, including the notebook’s 128 hash functions.</>}
+/>
+
+<Scene id="exact" n={1} title="When are two stories “the same”?" kicker="exact duplicates" minutes={3}>
+
+<Question>
+
+The simplest way to find copies: turn every text into a short fingerprint, a <Term id="hash">hash</Term>, and remove
+texts whose fingerprints are equal. Before hashing, Notebook 3 brings every text into its
+<Term id="canonical">canonical form</Term>, so that capitals and punctuation don’t matter. How far does that get us?
+
+</Question>
+
+<Terms ids={["duplicate", "canonical", "hash"]} />
+
+<Predict
+  id="dedup-exact"
+  question={<>A copy of the story in which the dog “Max” is renamed “Rex”, nothing else changed. Does exact deduplication remove it?</>}
+  options={["Yes, it is removed", "No, both are kept", "Only if the name appears just once"]}
+  answer={1}
+>
+  <ExactDup />
+</Predict>
+
+<Takeaway>
+
+An exact hash removes copies that differ only in case, punctuation or spacing, and nothing else. One changed word
+gives a completely different hash. To catch *near* duplicates we need to measure how similar two texts are.
+
+</Takeaway>
+</Scene>
+
+<Scene id="shingles" n={2} title="How much do two texts overlap?" kicker="shingles and Jaccard" minutes={4}>
+
+<Question>
+
+Notebook 3 cuts every text into <Term id="shingle">shingles</Term>: all runs of five consecutive words. Two texts are
+similar if they share many shingles. The <Term id="jaccard">Jaccard similarity</Term> J counts the shingles both
+texts have and divides by the shingles that either text has: 1 for the same text, 0 for nothing in common.
+
+</Question>
+
+<Terms ids={["shingle", "jaccard"]} />
+
+<Predict
+  id="dedup-shingles"
+  question={<>Which copy is more similar to the original story?</>}
+  options={["The one with a sentence added at the end", "The one where the name “Max” is changed", "Both are equally similar"]}
+  answer={0}
+>
+  <Shingles />
+</Predict>
+
+<Takeaway>
+
+J measures overlap, and it reacts to *where* a text changes. An added sentence leaves every old shingle intact. A
+changed word breaks the five shingles around it, so a name that appears often lowers J far more than its few
+letters suggest.
+
+</Takeaway>
+</Scene>
+
+<Scene id="minhash" n={3} title="Why do 128 numbers estimate the overlap?" kicker="MinHash" minutes={5}>
+
+<Question>
+
+Computing J needs all shingles of both texts, and comparing every pair of documents this way is far too slow.
+<Term id="minhash">MinHash</Term> replaces the shingles by 128 numbers, the document’s
+<Term id="signature">signature</Term>. Each number is the smallest value of one random hash function over all
+shingles of the document. Why should two of those minima say anything about J?
+
+</Question>
+
+<Terms ids={["minhash", "signature"]} />
+
+<Predict
+  id="dedup-minhash"
+  question={<>Take one random hash function and the smallest hash value of each text. How likely is it that the two minima are equal?</>}
+  options={["50%: they are equal or they are not", "Exactly J, the Jaccard similarity", "Almost never, because the texts differ"]}
+  answer={1}
+>
+  <MinHashDemo />
+</Predict>
+
+<Takeaway>
+
+A hash function puts all shingles in a random order. The two minima are equal exactly when the first shingle in that
+order is one that both texts have, which happens with probability J. So the share of equal entries of two
+signatures estimates J, to within about ±0.04 with 128 hash functions. The pipeline computes each signature once and
+afterwards only compares signatures.
+
+</Takeaway>
+
+<Deeper title="Why ±0.04?">
+
+Each of the 128 entries is equal with probability J, independently. The share of equal entries is an average of 128
+such coin flips, so its standard deviation is $\sqrt{J(1-J)/128}$, at most 0.044 (for J = 0.5). Section 6.3 of the
+notebook measures this on the dev split.
+
+</Deeper>
+</Scene>
+
+<Scene id="lsh" n={4} title="Which pairs are compared at all?" kicker="bands and rows" minutes={5}>
+
+<Question>
+
+Signatures make each comparison cheap, but 3.2 million documents still make five trillion pairs.
+<Term id="lsh">Locality-sensitive hashing</Term> avoids most of them: it cuts each signature into b bands of r rows
+and puts documents with the same content in a band into the same bucket. Only documents that share a bucket
+become a <Term id="candidate">candidate pair</Term> and are checked. This is the task of Section 6.4: choose b
+and r.
+
+</Question>
+
+<Terms ids={["lsh", "candidate"]} />
+
+<Predict
+  id="dedup-lsh"
+  question={<>Fewer bands, each with more rows: do two texts then need to be more or less similar to become a candidate pair?</>}
+  options={["More similar", "Less similar", "It makes no difference"]}
+  answer={0}
+>
+  <BandsRows />
+</Predict>
+
+<Takeaway>
+
+A band only matches if all its r rows match, which gets unlikely fast as r grows. More bands give more chances. So r
+and b place the steep part of the S-curve: too far left and many unrelated pairs have to be checked, too far right
+and real duplicates are never compared. The notebook’s targets ask for a curve that is steep between J = 0.4 and
+J = 0.8.
+
+</Takeaway>
+</Scene>
+
+<Scene id="real" n={5} title="Does it work on the real crawl?" kicker="the dev split" minutes={5}>
+
+<Question>
+
+Here are 210 real pairs from the labelled dev split of Notebook 3: a near duplicate and the clean document it was
+made from, both after <Term id="extraction">extraction</Term>. Seven kinds of edits, 30 pairs each. As in
+<Code>near_duplicate_clusters</Code>, a pair counts as found if it becomes a candidate *and* its signatures agree
+in at least 70% of the entries (the check). Your bands and rows from the last scene are already set.
+
+</Question>
+
+<Terms ids={["extraction", "candidate"]} />
+
+<Predict
+  id="dedup-real"
+  question={<>With the notebook’s setting (16 bands × 8 rows), which kind of edit is missed most often?</>}
+  options={["A sentence added", "Cut off early", "Names changed", "A header or footer added"]}
+  answer={2}
+>
+  <RealPairs />
+</Predict>
+
+<Takeaway>
+
+Edits that leave most shingles intact (a sentence added or removed) are found almost always. Header and footer
+lines, and changes of punctuation or case, are already gone after extraction and the canonical form, so exact
+deduplication catches those. Changed names and replaced words push J below the check’s 0.7: at 16 × 8 about half of
+these pairs never become candidates, but even when LSH lets almost every pair through (64 × 2), the check rejects
+them. Bands and rows trade needless checks against missed candidates; the threshold decides what counts as the
+same story.
+
+</Takeaway>
+
+<Deeper title="Two simplifications on this page">
+
+The page checks each pair on its own. In the notebook, union-find also merges *chains*: if A matches B and B
+matches C, all three end up in one cluster, even if A and C would fail the check. And the needless checks here are
+counted among 407 documents; on the full crawl their number grows with the square of the number of documents in a
+bucket, which is why the choice of b and r matters so much at scale.
+
+</Deeper>
+</Scene>
+
+<ExplainIt
+  notebook="Notebook 3, Section 6"
+  questions={[
+    <span key="e1">Why does exact deduplication miss a story in which one name is changed? What would have to be true for it to catch it?</span>,
+    <span key="e2">Explain why a changed name lowers the Jaccard similarity more than an added sentence of the same length.</span>,
+    <span key="e3">Why is the probability that two MinHash minima are equal exactly the Jaccard similarity? Use the picture of the ranked shingles.</span>,
+    <span key="e4">Your choice of bands and rows passes both targets. Explain what goes wrong with 64 × 2 and with 4 × 32, in terms of work and of missed duplicates.</span>,
+    <span key="e5">Many names-changed pairs are missed. Is that the fault of LSH or of the check? Should the threshold be lower, and what would you risk?</span>,
+  ]}
+/>

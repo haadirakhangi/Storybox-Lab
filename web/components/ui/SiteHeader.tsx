@@ -7,7 +7,7 @@ import { COURSE, RELEASED, pageFor } from "@/lib/course";
 import { setTheme, useTheme } from "@/lib/theme";
 import { useLecture } from "./LectureMode";
 
-/** One sticky bar: the site name on the left; notebooks (a menu), glossary, instructors, StudOn and the toggles on the right. */
+/** One sticky bar: the site name on the left; notebooks (a menu), glossary, StudOn and the toggles on the right. */
 export function SiteHeader() {
   const path = usePathname() ?? "/";
   const theme = useTheme();
@@ -33,9 +33,6 @@ export function SiteHeader() {
           <NotebooksMenu activeNb={activeNb} />
           <SiteLink href="/glossary/" active={path.startsWith("/glossary")}>
             Glossary
-          </SiteLink>
-          <SiteLink href="/instructors/" active={path.startsWith("/instructors")}>
-            For instructors
           </SiteLink>
           <a href={COURSE.studon} target="_blank" rel="noreferrer" className="sb-focus rounded-md px-3 py-1.5 text-ink-2 transition-colors hover:text-ink">
             StudOn <span className="text-ink-3">↗</span>
@@ -178,9 +175,6 @@ function MobileMenu({ path, activeNb }: { path: string; activeNb?: number }) {
           <div className="mt-3 grid gap-0.5 border-t border-line pt-3 text-[14.5px]">
             <Link href="/glossary/" onClick={close} className={`sb-focus rounded-lg px-2.5 py-2 ${path.startsWith("/glossary") ? "bg-surface-2 text-ink" : "text-ink-2"}`}>
               Glossary
-            </Link>
-            <Link href="/instructors/" onClick={close} className={`sb-focus rounded-lg px-2.5 py-2 ${path.startsWith("/instructors") ? "bg-surface-2 text-ink" : "text-ink-2"}`}>
-              For instructors
             </Link>
             <a href={COURSE.studon} target="_blank" rel="noreferrer" className="sb-focus rounded-lg px-2.5 py-2 text-ink-2">
               StudOn ↗

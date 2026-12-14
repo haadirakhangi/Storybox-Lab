@@ -23,11 +23,6 @@ export function SiteFooter() {
               Glossary
             </Link>
           </li>
-          <li>
-            <Link href="/instructors/" className="sb-focus rounded hover:text-ink">
-              For instructors
-            </Link>
-          </li>
         </ul>
       </div>
     </footer>

@@ -11,7 +11,7 @@ const ROOT = resolve("out");
 // BASE_PATH=/storybox-lab: serve the site under that prefix, as GitHub Pages does (build with the same BASE_PATH)
 const PREFIX = process.env.BASE_PATH ?? "";
 const SHOTS = resolve(process.argv[2] ?? "screenshots");
-const PAGES = (process.env.PAGES ?? "/,/nb1/,/nb3/,/nb4/,/nb2/,/glossary/,/instructors/,/nb3/minhash/,/nb2/attention/,/nb2/heads/,/nb1/bigram/,/nb1/descent/,/nb4/rope/,/nb4/runs/,/nb4/sampling/").split(",");
+const PAGES = (process.env.PAGES ?? "/,/nb1/,/nb3/,/nb4/,/nb2/,/glossary/,/nb3/minhash/,/nb2/attention/,/nb2/heads/,/nb1/bigram/,/nb1/descent/,/nb4/rope/,/nb4/runs/,/nb4/sampling/").split(",");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain" };
 
 const server = createServer(async (req, res) => {

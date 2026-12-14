@@ -6,7 +6,7 @@ lets students predict the answer, guides them through a few steps with an intera
 takeaway. The numbers on every page come from the same formulas as the course's `storybox` package, and golden tests
 check this.
 
-**Live site:** https://&lt;haadirakhangi&gt;.github.io/storybox-lab/
+**Live site:** https://haadirakhangi.github.io/Storybox-Lab/
 
 ## Pages
 
@@ -21,11 +21,24 @@ check this.
 | How does a model turn probabilities into a story? | NB4 §3 | the trained NB4 model (int8 ONNX) in the browser |
 | What changes if we change one setting? | NB4 §2.4, 4, 5 | 14 real training runs |
 
-Press `P` on any page (or add `?present` to the URL) for lecture mode: one scene at a time, with ←/→ to move between
-scenes. Widget settings are stored in the URL, so a slide can link to an exact configuration.
+## Using it in class
 
-The semester, the notebooks and the list of pages are set in `web/lib/course.ts`; a notebook appears on the site
-once it is marked `released`.
+- **Lecture mode:** press `P` on a page (or click *Lecture mode*) to show one scene at a time in large type, without
+  the reading text. ←/→ or a presenter remote moves between scenes; `Esc` leaves.
+- **Predictions:** each scene opens with a question. Ask the room for a show of hands before clicking an answer;
+  the guided steps then show who was right.
+- **Free demonstration:** *Skip the steps: show all controls* unlocks every control of a widget.
+- **Links to an exact setting:** every slider and toggle is stored in the URL. Set a widget up, copy the URL and put
+  it on a slide or in a notebook cell. `#scene-id` jumps to a scene and `?present` opens lecture mode, e.g.
+  `/nb4/rope/?m=40&n=37#clock`.
+
+## Updating for a new semester
+
+- `web/lib/course.ts` holds the semester, the notebook titles and the list of pages. The landing page, the menus and
+  the breadcrumbs are generated from it. A notebook appears on the site once it is marked `released`.
+- The text of each page is in `web/content/*.mdx` (Markdown with components); the glossary is in
+  `web/lib/glossary.ts`.
+- A new page needs a route under `web/app/nbX/<name>/`, its text in `web/content/` and one entry in `course.ts`.
 
 ## Development
 
